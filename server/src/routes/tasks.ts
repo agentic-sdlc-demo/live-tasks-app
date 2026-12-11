@@ -16,7 +16,7 @@ const createTaskSchema = z
   .object({
     title: z.string().trim().min(1).max(200),
     priority: priorityEnum.optional(),
-    dueDate: dateShape.optional(),
+    dueDate: dateShape.nullable().optional(),
   })
   .strict();
 
@@ -99,7 +99,9 @@ tasksRouter.get("/lists/:listId/tasks", (req, res) => {
   const total = (db.prepare(`SELECT COUNT(*) as c FROM tasks WHERE ${where}`).get(...params) as { c: number })
     .c;
   const orderBy =
-    req.query.status === "done" ? "starred DESC, completedAt DESC" : "starred DESC, createdAt DESC";
+    req.query.status === "done"
+      ? "starred DESC, completedAt DESC"
+      : "starred DESC, dueDate IS NULL, dueDate ASC, createdAt DESC";
   const items = (
     db
       .prepare(`SELECT * FROM tasks WHERE ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)

@@ -37,6 +37,14 @@ describe("field validation", () => {
     expect(res.body.dueDate).toBe("2026-09-01");
   });
 
+  it("accepts an explicit null dueDate on task creation", async () => {
+    const res = await request(app)
+      .post(`/api/lists/${listId}/tasks`)
+      .send({ title: "Task with null due date", dueDate: null });
+    expect(res.status).toBe(201);
+    expect(res.body.dueDate).toBeNull();
+  });
+
   it("400s on an invalid status filter", async () => {
     const res = await request(app).get(`/api/lists/${listId}/tasks?status=maybe`);
     expect(res.status).toBe(400);

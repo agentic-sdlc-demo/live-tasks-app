@@ -67,6 +67,9 @@ describe("OpenAPI specification delivery (TAS-34, TAS-37)", () => {
       "internal_error",
     ]);
 
+    // Check CreateTaskRequest allows nullable dueDate (LIVE-3, LIVE-5)
+    expect(schemas.CreateTaskRequest.properties.dueDate.type).toEqual(["string", "null"]);
+
     // Compare with raw file on disk
     const diskContent = readFileSync(join(__dirname, "../../docs/openapi.yaml"), "utf-8");
     expect(res.text).toBe(diskContent);

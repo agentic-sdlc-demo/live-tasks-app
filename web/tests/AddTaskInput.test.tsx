@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AddTaskInput } from "../src/components/AddTaskInput";
 
 describe("AddTaskInput", () => {
-  it("calls onAdd with the trimmed title on submit and clears the input", async () => {
+  it("calls onAdd with trimmed title and null dueDate on submit and clears inputs", async () => {
     const onAdd = vi.fn().mockResolvedValue(undefined);
     render(<AddTaskInput onAdd={onAdd} />);
     const input = screen.getByLabelText("New task title") as HTMLInputElement;
@@ -11,7 +11,7 @@ describe("AddTaskInput", () => {
     await act(async () => {
       fireEvent.click(screen.getByText("Add task"));
     });
-    expect(onAdd).toHaveBeenCalledWith("Buy milk");
+    expect(onAdd).toHaveBeenCalledWith("Buy milk", null);
     expect(input.value).toBe("");
   });
 
@@ -22,5 +22,30 @@ describe("AddTaskInput", () => {
     fireEvent.change(input, { target: { value: "   " } });
     fireEvent.click(screen.getByText("Add task"));
     expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it("renders a date picker input with accessible label", () => {
+    render(<AddTaskInput onAdd={vi.fn()} />);
+    const dateInput = screen.getByLabelText("Task due date") as HTMLInputElement;
+    expect(dateInput).toBeInTheDocument();
+    expect(dateInput.type).toBe("date");
+  });
+
+  it("submits with title and due date, then clears both inputs", async () => {
+    const onAdd = vi.fn().mockResolvedValue(undefined);
+    render(<AddTaskInput onAdd={onAdd} />);
+    const titleInput = screen.getByLabelText("New task title") as HTMLInputElement;
+    const dateInput = screen.getByLabelText("Task due date") as HTMLInputElement;
+
+    fireEvent.change(titleInput, { target: { value: "Pay rent" } });
+    fireEvent.change(dateInput, { target: { value: "2026-05-10" } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("Add task"));
+    });
+
+    expect(onAdd).toHaveBeenCalledWith("Pay rent", "2026-05-10");
+    expect(titleInput.value).toBe("");
+    expect(dateInput.value).toBe("");
   });
 });

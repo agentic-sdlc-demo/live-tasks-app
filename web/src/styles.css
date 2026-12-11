@@ -204,6 +204,9 @@ body {
   background: var(--bg);
   color: var(--fg);
 }
+.add-task input[type="date"] {
+  flex: 0 0 150px;
+}
 .add-task button {
   padding: 0.6rem 1rem;
   border: none;
