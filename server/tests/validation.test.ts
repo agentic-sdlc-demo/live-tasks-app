@@ -24,7 +24,7 @@ describe("field validation", () => {
 
   it("rejects a malformed dueDate", async () => {
     const res = await request(app)
-      .post(`/api/lists/${listId}/tasks`)
+      .post(`/api/lists/${listId}/tasks`)\
       .send({ title: "x", dueDate: "not-a-date" });
     expect(res.status).toBe(400);
   });
@@ -35,6 +35,14 @@ describe("field validation", () => {
       .send({ title: "x", dueDate: "2026-09-01" });
     expect(res.status).toBe(201);
     expect(res.body.dueDate).toBe("2026-09-01");
+  });
+
+  it("accepts an explicit null dueDate on task creation", async () => {
+    const res = await request(app)
+      .post(`/api/lists/${listId}/tasks`)
+      .send({ title: "Task with null due date", dueDate: null });
+    expect(res.status).toBe(201);
+    expect(res.body.dueDate).toBeNull();
   });
 
   it("400s on an invalid status filter", async () => {

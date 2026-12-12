@@ -67,8 +67,7 @@ body {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.list-switcher-trigger:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.04);
+.list-switcher-trigger:hover:not(:disabled) {\n  background: rgba(0, 0, 0, 0.04);
 }
 
 .list-switcher-trigger:focus-visible {
@@ -203,6 +202,9 @@ body {
   border-radius: 6px;
   background: var(--bg);
   color: var(--fg);
+}
+.add-task input[type="date"] {
+  flex: 0 0 150px;
 }
 .add-task button {
   padding: 0.6rem 1rem;
