@@ -24,7 +24,7 @@ describe("field validation", () => {
 
   it("rejects a malformed dueDate", async () => {
     const res = await request(app)
-      .post(`/api/lists/${listId}/tasks`)\
+      .post(`/api/lists/${listId}/tasks`)
       .send({ title: "x", dueDate: "not-a-date" });
     expect(res.status).toBe(400);
   });
