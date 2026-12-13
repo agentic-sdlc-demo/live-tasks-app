@@ -68,4 +68,57 @@ describe("TaskRow", () => {
     fireEvent.keyDown(btn, { key: " " });
     expect(onUpdate).toHaveBeenCalledWith("t1", { starred: true });
   });
+
+  it("renders overdue badge styling for past due dates on open tasks", () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+
+    const overdueTask: Task = { ...baseTask, dueDate: yesterdayStr };
+    render(<TaskRow task={overdueTask} onToggle={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    const badge = screen.getByText(yesterdayStr);
+    expect(badge.className).toBe("due-badge overdue");
+  });
+
+  it("renders today badge styling for today's due date on open tasks", () => {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+    const todayTask: Task = { ...baseTask, dueDate: todayStr };
+    render(<TaskRow task={todayTask} onToggle={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    const badge = screen.getByText(todayStr);
+    expect(badge.className).toBe("due-badge today");
+  });
+
+  it("suppresses overdue styling on done tasks", () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+
+    const doneTask: Task = { ...baseTask, status: "done", dueDate: yesterdayStr };
+    render(<TaskRow task={doneTask} onToggle={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    const badge = screen.getByText(yesterdayStr);
+    expect(badge.className).toBe("due-badge");
+  });
+
+  it("expanding task details and updating date calls onUpdate with date string", () => {
+    const onUpdate = vi.fn();
+    render(<TaskRow task={baseTask} onToggle={vi.fn()} onUpdate={onUpdate} onDelete={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Write tests" }));
+
+    const dateInput = screen.getByLabelText("Due date");
+    fireEvent.change(dateInput, { target: { value: "2026-06-15" } });
+    expect(onUpdate).toHaveBeenCalledWith("t1", { dueDate: "2026-06-15" });
+  });
+
+  it("clearing date input in task details calls onUpdate with null", () => {
+    const onUpdate = vi.fn();
+    const taskWithDate: Task = { ...baseTask, dueDate: "2026-06-15" };
+    render(<TaskRow task={taskWithDate} onToggle={vi.fn()} onUpdate={onUpdate} onDelete={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Write tests" }));
+
+    const dateInput = screen.getByLabelText("Due date");
+    fireEvent.change(dateInput, { target: { value: "" } });
+    expect(onUpdate).toHaveBeenCalledWith("t1", { dueDate: null });
+  });
 });

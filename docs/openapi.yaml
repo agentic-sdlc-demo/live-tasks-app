@@ -666,9 +666,11 @@ components:
           default: medium
           description: Priority of the task
         dueDate:
-          type: string
+          type:
+            - string
+            - 'null'
           pattern: '^\d{4}-\d{2}-\d{2}$'
-          description: Due date in YYYY-MM-DD format
+          description: Optional due date for the task in YYYY-MM-DD format, or null
 
     PatchTaskRequest:
       type: object

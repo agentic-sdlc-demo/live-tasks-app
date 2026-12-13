@@ -76,20 +76,7 @@ describe("starred tasks and top-pinning (TAS-40, TAS-41, TAS-44)", () => {
     const legacyDbPath = join(mkdtempSync(join(tmpdir(), "legacy-tasks-")), "legacy.db");
     const legacyDb = new Database(legacyDbPath);
     legacyDb.exec(`
-      CREATE TABLE tasks (
-        id TEXT PRIMARY KEY,
-        listId TEXT NOT NULL,
-        title TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'open',
-        priority TEXT NOT NULL DEFAULT 'medium',
-        dueDate TEXT,
-        createdAt TEXT NOT NULL,
-        updatedAt TEXT NOT NULL,
-        completedAt TEXT
-      );
-      INSERT INTO tasks (id, listId, title, status, priority, dueDate, createdAt, updatedAt, completedAt)
-      VALUES ('legacy-t1', 'l1', 'Legacy Task', 'open', 'medium', NULL, '2026-01-01', '2026-01-01', NULL);
-    `);
+      CREATE TABLE tasks (\n        id TEXT PRIMARY KEY,\n        listId TEXT NOT NULL,\n        title TEXT NOT NULL,\n        status TEXT NOT NULL DEFAULT 'open',\n        priority TEXT NOT NULL DEFAULT 'medium',\n        dueDate TEXT,\n        createdAt TEXT NOT NULL,\n        updatedAt TEXT NOT NULL,\n        completedAt TEXT\n      );\n      INSERT INTO tasks (id, listId, title, status, priority, dueDate, createdAt, updatedAt, completedAt)\n      VALUES ('legacy-t1', 'l1', 'Legacy Task', 'open', 'medium', NULL, '2026-01-01', '2026-01-01', NULL);\n    `);
 
     migrateSchema(legacyDb);
 
@@ -185,5 +172,77 @@ describe("starred tasks and top-pinning (TAS-40, TAS-41, TAS-44)", () => {
     expect(doneIds.indexOf(t1.body.id)).toBeLessThan(doneIds.indexOf(t2.body.id));
     expect(doneRes.body.items.find((t: { id: string }) => t.id === t1.body.id).starred).toBe(true);
     expect(doneRes.body.items.find((t: { id: string }) => t.id === t2.body.id).starred).toBe(false);
+  });
+});
+
+describe("due dates and urgency ordering (LIVE-4, LIVE-5)", () => {
+  it("clears an existing dueDate when patched with null", async () => {
+    const create = await request(app)
+      .post(`/api/lists/${listId}/tasks`)
+      .send({ title: "Clear date task", dueDate: "2026-07-01" });
+    expect(create.status).toBe(201);
+    expect(create.body.dueDate).toBe("2026-07-01");
+
+    const patchRes = await request(app)
+      .patch(`/api/tasks/${create.body.id}`)
+      .send({ dueDate: null });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.dueDate).toBeNull();
+  });
+
+  it("sorts open tasks by urgency: starred, earliest due date, unscheduled last", async () => {
+    const listRes = await request(app).post("/api/lists").send({ name: "Urgency List" });
+    const uListId = listRes.body.id;
+
+    // 1. Unstarred, unscheduled
+    const t1 = await request(app).post(`/api/lists/${uListId}/tasks`).send({ title: "T1 Unscheduled", dueDate: null });
+    await new Promise((r) => setTimeout(r, 10));
+    // 2. Unstarred, scheduled for tomorrow
+    const t2 = await request(app).post(`/api/lists/${uListId}/tasks`).send({ title: "T2 Tomorrow", dueDate: "2026-05-12" });
+    await new Promise((r) => setTimeout(r, 10));
+    // 3. Unstarred, scheduled for today
+    const t3 = await request(app).post(`/api/lists/${uListId}/tasks`).send({ title: "T3 Today", dueDate: "2026-05-11" });
+    await new Promise((r) => setTimeout(r, 10));
+    // 4. Starred, scheduled next week
+    const t4 = await request(app).post(`/api/lists/${uListId}/tasks`).send({ title: "T4 Starred Next Week", dueDate: "2026-05-18" });
+    await request(app).patch(`/api/tasks/${t4.body.id}`).send({ starred: true });
+
+    const openRes = await request(app).get(`/api/lists/${uListId}/tasks?status=open`);
+    expect(openRes.status).toBe(200);
+    const openIds = openRes.body.items.map((t: { id: string }) => t.id);
+    expect(openIds).toEqual([t4.body.id, t3.body.id, t2.body.id, t1.body.id]);
+  });
+
+  it("breaks ties with identical due dates by newest createdAt DESC", async () => {
+    const listRes = await request(app).post("/api/lists").send({ name: "Tiebreaker List" });
+    const tListId = listRes.body.id;
+
+    const older = await request(app).post(`/api/lists/${tListId}/tasks`).send({ title: "Older", dueDate: "2026-06-01" });
+    await new Promise((r) => setTimeout(r, 20));
+    const newer = await request(app).post(`/api/lists/${tListId}/tasks`).send({ title: "Newer", dueDate: "2026-06-01" });
+
+    const res = await request(app).get(`/api/lists/${tListId}/tasks?status=open`);
+    expect(res.status).toBe(200);
+    const ids = res.body.items.map((t: { id: string }) => t.id);
+    expect(ids).toEqual([newer.body.id, older.body.id]);
+  });
+
+  it("maintains completed task sorting by starred DESC, completedAt DESC", async () => {
+    const listRes = await request(app).post("/api/lists").send({ name: "Done List" });
+    const dListId = listRes.body.id;
+
+    const t1 = await request(app).post(`/api/lists/${dListId}/tasks`).send({ title: "T1", dueDate: "2026-05-01" });
+    const t2 = await request(app).post(`/api/lists/${dListId}/tasks`).send({ title: "T2", dueDate: "2026-05-20" });
+
+    // Complete t1 first, then t2
+    await request(app).post(`/api/tasks/${t1.body.id}/complete`);
+    await new Promise((r) => setTimeout(r, 20));
+    await request(app).post(`/api/tasks/${t2.body.id}/complete`);
+
+    const res = await request(app).get(`/api/lists/${dListId}/tasks?status=done`);
+    expect(res.status).toBe(200);
+    const ids = res.body.items.map((t: { id: string }) => t.id);
+    // Newer completedAt first
+    expect(ids).toEqual([t2.body.id, t1.body.id]);
   });
 });

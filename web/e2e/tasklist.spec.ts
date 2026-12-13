@@ -60,3 +60,36 @@ test("stars a list, verifies switcher pinning, switches active list, and persist
   await expect(page.getByRole("combobox")).toContainText("Work Projects");
   await expect(page.getByText("Launch Q2 Goals")).toBeVisible();
 });
+
+test("creates tasks with due dates, displays urgency order and overdue badges, and clears due date", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const titleInput = page.getByLabel("New task title");
+  const dateInput = page.getByLabel("Task due date");
+
+  // 1. Create a task with a past due date (overdue)
+  await titleInput.fill("Overdue Item");
+  await dateInput.fill("2020-01-01");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByText("Overdue Item")).toBeVisible();
+
+  // Verify overdue badge class
+  const overdueBadge = page.locator(".due-badge.overdue");
+  await expect(overdueBadge).toContainText("2020-01-01");
+
+  // 2. Create an unscheduled task
+  await titleInput.fill("Unscheduled Item");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByText("Unscheduled Item")).toBeVisible();
+
+  // 3. Clear due date in task details
+  await page.getByRole("button", { name: "Overdue Item" }).click();
+  const detailDateInput = page.getByLabel("Due date");
+  await detailDateInput.fill("");
+  await page.keyboard.press("Tab");
+
+  // Verify overdue badge is removed once date is cleared
+  await expect(page.locator(".due-badge.overdue")).toHaveCount(0);
+});
