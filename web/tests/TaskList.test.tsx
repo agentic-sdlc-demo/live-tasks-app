@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Task } from "../src/api/client";
-import { TaskList } from "../src/components/TaskList";
+import { TaskList, compareOpenTasks } from "../src/components/TaskList";
 
 const baseTask: Task = {
   id: "1",
@@ -77,5 +77,67 @@ describe("TaskList", () => {
     const listItems = details!.querySelectorAll("li");
     expect(listItems[0]).toHaveTextContent("Starred Done Task");
     expect(listItems[1]).toHaveTextContent("Unstarred Done Task");
+  });
+
+  it("renders open tasks in urgency order (starred, earlier due date, unscheduled last, newest tiebreaker)", () => {
+    const unscheduled: Task = {
+      ...baseTask,
+      id: "u1",
+      title: "Unscheduled",
+      starred: false,
+      dueDate: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const dueLater: Task = {
+      ...baseTask,
+      id: "d2",
+      title: "Due Later",
+      starred: false,
+      dueDate: "2026-05-20",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const dueEarlier: Task = {
+      ...baseTask,
+      id: "d1",
+      title: "Due Earlier",
+      starred: false,
+      dueDate: "2026-05-10",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const starredWithLateDate: Task = {
+      ...baseTask,
+      id: "s1",
+      title: "Starred Late Date",
+      starred: true,
+      dueDate: "2026-12-31",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const dueEarlierNewer: Task = {
+      ...baseTask,
+      id: "d1-new",
+      title: "Due Earlier Newer Tiebreaker",
+      starred: false,
+      dueDate: "2026-05-10",
+      createdAt: "2026-01-02T00:00:00.000Z",
+    };
+
+    render(
+      <TaskList
+        tasks={[unscheduled, dueLater, dueEarlier, starredWithLateDate, dueEarlierNewer]}
+        onToggle={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    const listItems = screen.getByRole("heading", { name: /^Open/ }).parentElement!.querySelectorAll("li");
+    const titles = Array.from(listItems).map((li) => li.querySelector(".task-title")!.textContent);
+    expect(titles).toEqual([
+      "Starred Late Date",
+      "Due Earlier Newer Tiebreaker",
+      "Due Earlier",
+      "Due Later",
+      "Unscheduled",
+    ]);
   });
 });

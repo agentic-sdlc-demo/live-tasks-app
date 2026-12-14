@@ -60,3 +60,62 @@ test("stars a list, verifies switcher pinning, switches active list, and persist
   await expect(page.getByRole("combobox")).toContainText("Work Projects");
   await expect(page.getByText("Launch Q2 Goals")).toBeVisible();
 });
+
+test("creates tasks with due dates, orders by urgency, highlights overdue dates, and clears dates", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, "0");
+  const dd = String(today.getDate()).padStart(2, "0");
+
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  const tStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+
+  const titleInput = page.getByLabel("New task title");
+  const dateInput = page.getByLabel("Task due date");
+
+  // 1. Create unscheduled task
+  await titleInput.fill("E2E Unscheduled");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByText("E2E Unscheduled")).toBeVisible();
+
+  // 2. Create task due tomorrow
+  await titleInput.fill("E2E Tomorrow");
+  await dateInput.fill(tStr);
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByText("E2E Tomorrow")).toBeVisible();
+
+  // 3. Create task due yesterday (overdue)
+  await titleInput.fill("E2E Overdue");
+  await dateInput.fill(yStr);
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByText("E2E Overdue")).toBeVisible();
+
+  // Check overdue indicator
+  const overdueBadge = page.locator(".due-badge.overdue");
+  await expect(overdueBadge).toBeVisible();
+  await expect(overdueBadge).toContainText(yStr);
+
+  // Check open list ordering: Overdue -> Tomorrow -> Unscheduled
+  const openSection = page.getByRole("heading", { name: /^Open/ }).locator("..");
+  const taskTitles = openSection.locator(".task-title");
+  await expect(taskTitles.nth(0)).toHaveText("E2E Overdue");
+  await expect(taskTitles.nth(1)).toHaveText("E2E Tomorrow");
+  await expect(taskTitles.nth(2)).toHaveText("E2E Unscheduled");
+
+  // 4. Update date from details: clear tomorrow task's date
+  await page.getByRole("button", { name: "E2E Tomorrow" }).click();
+  const detailDateInput = page.locator(".task-row-detail").getByLabel("Due date");
+  await detailDateInput.fill("");
+
+  // After clearing date, it becomes unscheduled; Overdue remains first
+  await expect(taskTitles.nth(0)).toHaveText("E2E Overdue");
+});

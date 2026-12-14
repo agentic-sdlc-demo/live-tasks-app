@@ -37,6 +37,22 @@ describe("field validation", () => {
     expect(res.body.dueDate).toBe("2026-09-01");
   });
 
+  it("accepts an explicit null dueDate on task creation", async () => {
+    const res = await request(app)
+      .post(`/api/lists/${listId}/tasks`)
+      .send({ title: "Unscheduled", dueDate: null });
+    expect(res.status).toBe(201);
+    expect(res.body.dueDate).toBeNull();
+  });
+
+  it("accepts a dueDate formatted YYYY-MM-DD on task creation", async () => {
+    const res = await request(app)
+      .post(`/api/lists/${listId}/tasks`)
+      .send({ title: "Scheduled", dueDate: "2026-06-01" });
+    expect(res.status).toBe(201);
+    expect(res.body.dueDate).toBe("2026-06-01");
+  });
+
   it("400s on an invalid status filter", async () => {
     const res = await request(app).get(`/api/lists/${listId}/tasks?status=maybe`);
     expect(res.status).toBe(400);
