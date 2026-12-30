@@ -1,0 +1,19 @@
+control_id: F-20261210-task-due-dates-and-urgency-based-orderin
+team: live-tasks
+summary: Task Due Dates and Urgency-Based Ordering
+jira_keys:
+- LIVE-2
+- LIVE-3
+- LIVE-4
+- LIVE-5
+- LIVE-6
+targets:
+- agentic-sdlc-demo/live-tasks-app
+drafted_by: live-tasks@shaheenks.altostrat.com
+drafted_at: '2026-12-10T17:44:59Z'
+knowledge_tags:
+- live-tasks
+digests:
+  feature: a56bfdcfff8849f497a97a50dd2370fc854631901137654af832ebcd23b4d278
+  design: 0c13670818dba0d76af2d608b3841ff61ab8a0151627dcde2058bedcdf67bf9e
+  plan: bee31af2b29ec176e54fc83871206aa1f9542a34797944630cf7f0dff34d5bff
