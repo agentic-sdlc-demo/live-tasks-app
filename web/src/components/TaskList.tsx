@@ -9,11 +9,26 @@ interface Props {
   onDelete: (id: string) => void;
 }
 
+export function compareOpenTasks(a: Task, b: Task): number {
+  if (a.starred !== b.starred) {
+    return a.starred ? -1 : 1;
+  }
+  if (a.dueDate !== b.dueDate) {
+    if (a.dueDate !== null && b.dueDate !== null) {
+      const cmp = a.dueDate.localeCompare(b.dueDate);
+      if (cmp !== 0) return cmp;
+    } else if (a.dueDate !== null && b.dueDate === null) {
+      return -1;
+    } else if (a.dueDate === null && b.dueDate !== null) {
+      return 1;
+    }
+  }
+  return (b.createdAt || "").localeCompare(a.createdAt || "");
+}
+
 export function TaskList({ tasks, onToggle, onUpdate, onDelete }: Props) {
   if (tasks.length === 0) return <EmptyState />;
-  const open = tasks
-    .filter((t) => t.status === "open")
-    .sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0) || (b.createdAt || "").localeCompare(a.createdAt || ""));
+  const open = tasks.filter((t) => t.status === "open").sort(compareOpenTasks);
   const done = tasks
     .filter((t) => t.status === "done")
     .sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0) || (b.completedAt || "").localeCompare(a.completedAt || ""));

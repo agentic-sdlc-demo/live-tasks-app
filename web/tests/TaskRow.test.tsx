@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Task } from "../src/api/client";
-import { TaskRow } from "../src/components/TaskRow";
+import { getLocalTodayDate, TaskRow } from "../src/components/TaskRow";
 
 const baseTask: Task = {
   id: "t1",
@@ -15,6 +15,15 @@ const baseTask: Task = {
   updatedAt: "2026-01-01T00:00:00.000Z",
   completedAt: null,
 };
+
+function localDateWithOffset(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 describe("TaskRow", () => {
   it("renders outline star with accessible attributes when unstarred", () => {
@@ -67,5 +76,59 @@ describe("TaskRow", () => {
     onUpdate.mockClear();
     fireEvent.keyDown(btn, { key: " " });
     expect(onUpdate).toHaveBeenCalledWith("t1", { starred: true });
+  });
+
+  it("updates and clears due date in expanded details sending explicit null when cleared", () => {
+    const onUpdate = vi.fn();
+    const scheduledTask: Task = { ...baseTask, dueDate: "2026-06-15" };
+    render(<TaskRow task={scheduledTask} onToggle={vi.fn()} onUpdate={onUpdate} onDelete={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Write tests" }));
+    const dateInput = screen.getByLabelText("Due date") as HTMLInputElement;
+    expect(dateInput.value).toBe("2026-06-15");
+
+    fireEvent.change(dateInput, { target: { value: "2026-07-20" } });
+    expect(onUpdate).toHaveBeenCalledWith("t1", { dueDate: "2026-07-20" });
+
+    onUpdate.mockClear();
+    fireEvent.change(dateInput, { target: { value: "" } });
+    expect(onUpdate).toHaveBeenCalledWith("t1", { dueDate: null });
+  });
+
+  it("applies overdue badge class for open tasks with a past local due date", () => {
+    const yesterday = localDateWithOffset(-1);
+    const overdueTask: Task = { ...baseTask, status: "open", dueDate: yesterday };
+    render(<TaskRow task={overdueTask} onToggle={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    const badge = screen.getByText(yesterday);
+    expect(badge.className).toBe("due-badge overdue");
+  });
+
+  it("applies today badge class for open tasks due on the local current date", () => {
+    const today = getLocalTodayDate();
+    const todayTask: Task = { ...baseTask, status: "open", dueDate: today };
+    render(<TaskRow task={todayTask} onToggle={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    const badge = screen.getByText(today);
+    expect(badge.className).toBe("due-badge today");
+  });
+
+  it("applies default badge class for open tasks with a future due date", () => {
+    const tomorrow = localDateWithOffset(1);
+    const futureTask: Task = { ...baseTask, status: "open", dueDate: tomorrow };
+    render(<TaskRow task={futureTask} onToggle={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    const badge = screen.getByText(tomorrow);
+    expect(badge.className).toBe("due-badge");
+  });
+
+  it("suppresses overdue styling on completed tasks with a past due date", () => {
+    const yesterday = localDateWithOffset(-1);
+    const doneTask: Task = {
+      ...baseTask,
+      status: "done",
+      dueDate: yesterday,
+      completedAt: "2026-01-02T00:00:00.000Z",
+    };
+    render(<TaskRow task={doneTask} onToggle={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    const badge = screen.getByText(yesterday);
+    expect(badge.className).toBe("due-badge");
   });
 });

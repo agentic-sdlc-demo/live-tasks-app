@@ -32,9 +32,23 @@ describe("field validation", () => {
   it("accepts a valid dueDate", async () => {
     const res = await request(app)
       .post(`/api/lists/${listId}/tasks`)
-      .send({ title: "x", dueDate: "2026-09-01" });
+      .send({ title: "New", dueDate: "2026-05-10" });
     expect(res.status).toBe(201);
-    expect(res.body.dueDate).toBe("2026-09-01");
+    expect(res.body.dueDate).toBe("2026-05-10");
+  });
+
+  it("accepts an explicit null dueDate on task creation", async () => {
+    const res = await request(app)
+      .post(`/api/lists/${listId}/tasks`)
+      .send({ title: "New", dueDate: null });
+    expect(res.status).toBe(201);
+    expect(res.body.dueDate).toBeNull();
+  });
+
+  it("rejects a malformed dueDate on PATCH", async () => {
+    const create = await request(app).post(`/api/lists/${listId}/tasks`).send({ title: "Patch date check" });
+    const res = await request(app).patch(`/api/tasks/${create.body.id}`).send({ dueDate: "invalid-date" });
+    expect(res.status).toBe(400);
   });
 
   it("400s on an invalid status filter", async () => {
