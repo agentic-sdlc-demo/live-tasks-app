@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Task } from "../src/api/client";
-import { TaskList } from "../src/components/TaskList";
+import { compareOpenTasks, TaskList } from "../src/components/TaskList";
 
 const baseTask: Task = {
   id: "1",
@@ -53,6 +53,92 @@ describe("TaskList", () => {
     const listItems = screen.getByRole("heading", { name: /^Open/ }).parentElement!.querySelectorAll("li");
     expect(listItems[0]).toHaveTextContent("Starred Open Task");
     expect(listItems[1]).toHaveTextContent("Unstarred Open Task");
+  });
+
+  it("renders open tasks in urgency order: starred, earliest due date, newest tiebreaker, unscheduled last", () => {
+    const unscheduledOlder: Task = {
+      ...baseTask,
+      id: "t1",
+      title: "Unscheduled Older",
+      dueDate: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const unscheduledNewer: Task = {
+      ...baseTask,
+      id: "t2",
+      title: "Unscheduled Newer",
+      dueDate: null,
+      createdAt: "2026-01-05T00:00:00.000Z",
+    };
+    const dueLater: Task = {
+      ...baseTask,
+      id: "t3",
+      title: "Due Later",
+      dueDate: "2026-06-20",
+      createdAt: "2026-01-04T00:00:00.000Z",
+    };
+    const dueEarlierOlder: Task = {
+      ...baseTask,
+      id: "t4",
+      title: "Due Earlier Older",
+      dueDate: "2026-06-10",
+      createdAt: "2026-01-02T00:00:00.000Z",
+    };
+    const dueEarlierNewer: Task = {
+      ...baseTask,
+      id: "t5",
+      title: "Due Earlier Newer",
+      dueDate: "2026-06-10",
+      createdAt: "2026-01-03T00:00:00.000Z",
+    };
+    const starredScheduled: Task = {
+      ...baseTask,
+      id: "t6",
+      title: "Starred Scheduled",
+      starred: true,
+      dueDate: "2026-07-01",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const starredUnscheduled: Task = {
+      ...baseTask,
+      id: "t7",
+      title: "Starred Unscheduled",
+      starred: true,
+      dueDate: null,
+      createdAt: "2026-01-06T00:00:00.000Z",
+    };
+
+    const shuffled = [
+      unscheduledOlder,
+      dueLater,
+      starredUnscheduled,
+      dueEarlierOlder,
+      unscheduledNewer,
+      starredScheduled,
+      dueEarlierNewer,
+    ];
+
+    expect([...shuffled].sort(compareOpenTasks).map((t) => t.title)).toEqual([
+      "Starred Scheduled",
+      "Starred Unscheduled",
+      "Due Earlier Newer",
+      "Due Earlier Older",
+      "Due Later",
+      "Unscheduled Newer",
+      "Unscheduled Older",
+    ]);
+
+    render(<TaskList tasks={shuffled} onToggle={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    const listItems = screen.getByRole("heading", { name: /^Open/ }).parentElement!.querySelectorAll("li");
+    expect(Array.from(listItems).map((li) => li.querySelector(".task-title")?.textContent)).toEqual([
+      "Starred Scheduled",
+      "Starred Unscheduled",
+      "Due Earlier Newer",
+      "Due Earlier Older",
+      "Due Later",
+      "Unscheduled Newer",
+      "Unscheduled Older",
+    ]);
   });
 
   it("renders starred done tasks above unstarred done tasks", () => {
