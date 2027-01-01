@@ -60,3 +60,60 @@ test("stars a list, verifies switcher pinning, switches active list, and persist
   await expect(page.getByRole("combobox")).toContainText("Work Projects");
   await expect(page.getByText("Launch Q2 Goals")).toBeVisible();
 });
+
+test("creates tasks with due dates, sorts by urgency, highlights overdue badge, and updates/clears dates", async ({
+  page,
+  request,
+}) => {
+  const createRes = await request.post("/api/lists", { data: { name: "Urgency E2E" } });
+  expect(createRes.ok()).toBeTruthy();
+
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+
+  const nextWeek = new Date();
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  const nextWeekStr = `${nextWeek.getFullYear()}-${String(nextWeek.getMonth() + 1).padStart(2, "0")}-${String(nextWeek.getDate()).padStart(2, "0")}`;
+
+  await page.goto("/");
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Urgency E2E" }).click();
+
+  const titleInput = page.getByLabel("New task title");
+  const dateInput = page.getByLabel("Task due date");
+  const addButton = page.getByRole("button", { name: "Add task" });
+
+  // 1. Add unscheduled task
+  await titleInput.fill("Unscheduled task");
+  await addButton.click();
+  await expect(page.getByText("Unscheduled task")).toBeVisible();
+
+  // 2. Add task due next week
+  await titleInput.fill("Future task");
+  await dateInput.fill(nextWeekStr);
+  await addButton.click();
+  await expect(page.getByText("Future task")).toBeVisible();
+
+  // 3. Add overdue task
+  await titleInput.fill("Overdue task");
+  await dateInput.fill(yesterdayStr);
+  await addButton.click();
+  await expect(page.getByText("Overdue task")).toBeVisible();
+
+  // 4. Verify urgency order: Overdue task -> Future task -> Unscheduled task
+  const openTitles = page.locator("section .task-title");
+  await expect(openTitles).toHaveText(["Overdue task", "Future task", "Unscheduled task"]);
+
+  // 5. Verify overdue badge renders with overdue class
+  const overdueBadge = page.locator(".due-badge.overdue", { hasText: yesterdayStr });
+  await expect(overdueBadge).toBeVisible();
+
+  // 6. Expand overdue task and clear its due date
+  await page.getByRole("button", { name: "Overdue task" }).click();
+  await page.getByLabel("Due date").fill("");
+  await expect(overdueBadge).toHaveCount(0);
+
+  // 7. Future task now comes first since Overdue task is unscheduled
+  await expect(openTitles.first()).toHaveText("Future task");
+});

@@ -18,6 +18,7 @@ import { Filters, FilterBar } from "./components/FilterBar";
 import { ListStarToggle } from "./components/ListStarToggle";
 import { ListSwitcher } from "./components/ListSwitcher";
 import { TaskList } from "./components/TaskList";
+import { getLocalTodayDate } from "./components/TaskRow";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -61,7 +62,7 @@ export default function App() {
   const loadTasks = useCallback(async () => {
     if (!activeListId) return;
     try {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalTodayDate();
       let items = await listTasks(activeListId, {
         status: filters.status,
         priority: filters.priority,
@@ -105,7 +106,7 @@ export default function App() {
     }
   }
 
-  async function handleAdd(title: string) {
+  async function handleAdd(title: string, dueDate?: string | null) {
     if (!activeListId) return;
     const optimistic: Task = {
       id: `optimistic-${Date.now()}`,
@@ -113,7 +114,7 @@ export default function App() {
       title,
       status: "open",
       priority: "medium",
-      dueDate: null,
+      dueDate: dueDate ?? null,
       starred: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -121,7 +122,7 @@ export default function App() {
     };
     setTasks((prev) => [optimistic, ...prev]);
     try {
-      const created = await createTask(activeListId, { title });
+      const created = await createTask(activeListId, { title, dueDate: dueDate ?? null });
       setTasks((prev) => prev.map((t) => (t.id === optimistic.id ? created : t)));
     } catch (err) {
       setTasks((prev) => prev.filter((t) => t.id !== optimistic.id));
