@@ -5,7 +5,7 @@
 | Feature | LIVE-2 |
 | Stories | LIVE-3, LIVE-4, LIVE-5, LIVE-6 |
 | Target repositories | agentic-sdlc-demo/live-tasks-app |
-| Knowledge tags | live-tasks |
+| Knowledge tags | evaluation-tasks |
 | Status | Draft |
 
 ## Context
