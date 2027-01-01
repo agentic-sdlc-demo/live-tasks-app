@@ -87,7 +87,7 @@ export async function listTasks(listId: string, filters: TaskFilters = {}): Prom
 
 export async function createTask(
   listId: string,
-  input: { title: string; priority?: Priority; dueDate?: string },
+  input: { title: string; priority?: Priority; dueDate?: string | null },
 ): Promise<Task> {
   const res = await fetch(`/api/lists/${listId}/tasks`, {
     method: "POST",
