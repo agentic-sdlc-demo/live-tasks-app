@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Task } from "../src/api/client";
-import { TaskList } from "../src/components/TaskList";
+import { compareOpenTasks, TaskList } from "../src/components/TaskList";
 
 const baseTask: Task = {
   id: "1",
@@ -77,5 +77,78 @@ describe("TaskList", () => {
     const listItems = details!.querySelectorAll("li");
     expect(listItems[0]).toHaveTextContent("Starred Done Task");
     expect(listItems[1]).toHaveTextContent("Unstarred Done Task");
+  });
+
+  it("renders open tasks in urgency order: starred, earliest due date, unscheduled last, newest tiebreaker", () => {
+    const unscheduledOld: Task = {
+      ...baseTask,
+      id: "t-unsched-old",
+      title: "Unscheduled Older",
+      dueDate: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const unscheduledNew: Task = {
+      ...baseTask,
+      id: "t-unsched-new",
+      title: "Unscheduled Newer",
+      dueDate: null,
+      createdAt: "2026-01-05T00:00:00.000Z",
+    };
+    const dueLater: Task = {
+      ...baseTask,
+      id: "t-later",
+      title: "Due Later",
+      dueDate: "2026-06-10",
+      createdAt: "2026-01-04T00:00:00.000Z",
+    };
+    const dueEarlierOlder: Task = {
+      ...baseTask,
+      id: "t-early-old",
+      title: "Due Earlier Older",
+      dueDate: "2026-06-01",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const dueEarlierNewer: Task = {
+      ...baseTask,
+      id: "t-early-new",
+      title: "Due Earlier Newer",
+      dueDate: "2026-06-01",
+      createdAt: "2026-01-03T00:00:00.000Z",
+    };
+    const starredLater: Task = {
+      ...baseTask,
+      id: "t-starred",
+      title: "Starred Next Month",
+      starred: true,
+      dueDate: "2026-07-01",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    render(
+      <TaskList
+        tasks={[unscheduledOld, dueLater, unscheduledNew, dueEarlierOlder, starredLater, dueEarlierNewer]}
+        onToggle={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    const listItems = screen.getByRole("heading", { name: /^Open/ }).parentElement!.querySelectorAll("li");
+    const titles = Array.from(listItems).map((li) => li.querySelector(".task-title")?.textContent);
+    expect(titles).toEqual([
+      "Starred Next Month",
+      "Due Earlier Newer",
+      "Due Earlier Older",
+      "Due Later",
+      "Unscheduled Newer",
+      "Unscheduled Older",
+    ]);
+  });
+
+  it("compareOpenTasks places scheduled tasks before unscheduled tasks", () => {
+    const scheduled: Task = { ...baseTask, id: "s", dueDate: "2026-06-01" };
+    const unscheduled: Task = { ...baseTask, id: "u", dueDate: null };
+    expect(compareOpenTasks(scheduled, unscheduled)).toBeLessThan(0);
+    expect(compareOpenTasks(unscheduled, scheduled)).toBeGreaterThan(0);
   });
 });

@@ -187,3 +187,103 @@ describe("starred tasks and top-pinning (TAS-40, TAS-41, TAS-44)", () => {
     expect(doneRes.body.items.find((t: { id: string }) => t.id === t2.body.id).starred).toBe(false);
   });
 });
+
+describe("due dates and open task urgency ordering (LIVE-4, LIVE-5)", () => {
+  it("updates and clears an existing dueDate via PATCH with explicit null (LIVE-4)", async () => {
+    const create = await request(app)
+      .post(`/api/lists/${listId}/tasks`)
+      .send({ title: "Deadline task", dueDate: "2026-06-15" });
+    expect(create.status).toBe(201);
+    expect(create.body.dueDate).toBe("2026-06-15");
+
+    const updated = await request(app).patch(`/api/tasks/${create.body.id}`).send({ dueDate: "2026-07-01" });
+    expect(updated.status).toBe(200);
+    expect(updated.body.dueDate).toBe("2026-07-01");
+
+    await new Promise((r) => setTimeout(r, 10));
+
+    const cleared = await request(app).patch(`/api/tasks/${create.body.id}`).send({ dueDate: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.dueDate).toBeNull();
+    expect(new Date(cleared.body.updatedAt).getTime()).toBeGreaterThan(new Date(updated.body.updatedAt).getTime());
+  });
+
+  it("sorts open tasks by starred DESC, earliest dueDate ASC, unscheduled last (LIVE-5)", async () => {
+    const listRes = await request(app).post("/api/lists").send({ name: "Urgency Order List" });
+    const urgencyListId = listRes.body.id;
+
+    const unscheduled = await request(app)
+      .post(`/api/lists/${urgencyListId}/tasks`)
+      .send({ title: "Unscheduled", dueDate: null });
+    const dueTomorrow = await request(app)
+      .post(`/api/lists/${urgencyListId}/tasks`)
+      .send({ title: "Due tomorrow", dueDate: "2026-06-02" });
+    const dueToday = await request(app)
+      .post(`/api/lists/${urgencyListId}/tasks`)
+      .send({ title: "Due today", dueDate: "2026-06-01" });
+    const starredNextWeek = await request(app)
+      .post(`/api/lists/${urgencyListId}/tasks`)
+      .send({ title: "Starred next week", dueDate: "2026-06-08" });
+    await request(app).patch(`/api/tasks/${starredNextWeek.body.id}`).send({ starred: true });
+
+    const res = await request(app).get(`/api/lists/${urgencyListId}/tasks?status=open`);
+    expect(res.status).toBe(200);
+    const orderedIds = res.body.items.map((t: { id: string }) => t.id);
+    expect(orderedIds).toEqual([
+      starredNextWeek.body.id,
+      dueToday.body.id,
+      dueTomorrow.body.id,
+      unscheduled.body.id,
+    ]);
+  });
+
+  it("breaks ties on identical due dates by newest createdAt DESC (LIVE-5)", async () => {
+    const listRes = await request(app).post("/api/lists").send({ name: "Tiebreaker List" });
+    const tieListId = listRes.body.id;
+
+    const older = await request(app)
+      .post(`/api/lists/${tieListId}/tasks`)
+      .send({ title: "Older same date", dueDate: "2026-06-10" });
+    await new Promise((r) => setTimeout(r, 15));
+    const newer = await request(app)
+      .post(`/api/lists/${tieListId}/tasks`)
+      .send({ title: "Newer same date", dueDate: "2026-06-10" });
+
+    const res = await request(app).get(`/api/lists/${tieListId}/tasks?status=open`);
+    expect(res.status).toBe(200);
+    const orderedIds = res.body.items.map((t: { id: string }) => t.id);
+    expect(orderedIds).toEqual([newer.body.id, older.body.id]);
+  });
+
+  it("preserves completed task sorting by starred DESC, completedAt DESC (LIVE-5)", async () => {
+    const listRes = await request(app).post("/api/lists").send({ name: "Done Regression List" });
+    const doneListId = listRes.body.id;
+
+    const starredLaterDue = await request(app)
+      .post(`/api/lists/${doneListId}/tasks`)
+      .send({ title: "Starred completed first", dueDate: "2026-12-01" });
+    const unstarredEarlierDue = await request(app)
+      .post(`/api/lists/${doneListId}/tasks`)
+      .send({ title: "Unstarred completed second", dueDate: "2026-01-01" });
+    const unstarredLaterDue = await request(app)
+      .post(`/api/lists/${doneListId}/tasks`)
+      .send({ title: "Unstarred completed third", dueDate: "2026-06-01" });
+
+    await request(app).patch(`/api/tasks/${starredLaterDue.body.id}`).send({ starred: true });
+
+    await request(app).post(`/api/tasks/${starredLaterDue.body.id}/complete`);
+    await new Promise((r) => setTimeout(r, 15));
+    await request(app).post(`/api/tasks/${unstarredEarlierDue.body.id}/complete`);
+    await new Promise((r) => setTimeout(r, 15));
+    await request(app).post(`/api/tasks/${unstarredLaterDue.body.id}/complete`);
+
+    const res = await request(app).get(`/api/lists/${doneListId}/tasks?status=done`);
+    expect(res.status).toBe(200);
+    const orderedIds = res.body.items.map((t: { id: string }) => t.id);
+    expect(orderedIds).toEqual([
+      starredLaterDue.body.id,
+      unstarredLaterDue.body.id,
+      unstarredEarlierDue.body.id,
+    ]);
+  });
+});
